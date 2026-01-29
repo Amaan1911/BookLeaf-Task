@@ -8,14 +8,12 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-
-
+// Seed Data
 const authors = [
   { id: 1, name: 'Priya Sharma', email: 'priya@email.com', bank_account: '1234567890', ifsc: 'HDFC0001234' },
   { id: 2, name: 'Rahul Verma', email: 'rahul@email.com', bank_account: '0987654321', ifsc: 'ICIC0005678' },
   { id: 3, name: 'Anita Desai', email: 'anita@email.com', bank_account: '5678901234', ifsc: 'SBIN0009012' }
 ];
-
 
 const books = [
   { id: 1, title: 'The Silent River', author_id: 1, royalty_per_sale: 45 },
@@ -25,7 +23,6 @@ const books = [
   { id: 5, title: 'Poetry of Pain', author_id: 2, royalty_per_sale: 30 },
   { id: 6, title: 'Garden of Words', author_id: 3, royalty_per_sale: 40 }
 ];
-
 
 const sales = [
   { id: 1, book_id: 1, quantity: 25, sale_date: '2025-01-05' },
@@ -38,11 +35,10 @@ const sales = [
   { id: 8, book_id: 6, quantity: 10, sale_date: '2025-01-20' }
 ];
 
-
 let withdrawals = [];
 let withdrawalIdCounter = 1;
 
-
+// Utility Functions
 function calculateTotalEarnings(authorId) {
   const authorBooks = books.filter(book => book.author_id === authorId);
   let totalEarnings = 0;
@@ -56,7 +52,6 @@ function calculateTotalEarnings(authorId) {
   return totalEarnings;
 }
 
-
 function calculateCurrentBalance(authorId) {
   const totalEarnings = calculateTotalEarnings(authorId);
   const authorWithdrawals = withdrawals.filter(w => w.author_id === authorId);
@@ -64,7 +59,6 @@ function calculateCurrentBalance(authorId) {
   return totalEarnings - totalWithdrawn;
 }
 
-// Get sales for an author's books
 function getAuthorSales(authorId) {
   const authorBooks = books.filter(book => book.author_id === authorId);
   const authorSales = [];
@@ -81,11 +75,26 @@ function getAuthorSales(authorId) {
     });
   });
 
-    
   return authorSales.sort((a, b) => new Date(b.sale_date) - new Date(a.sale_date));
 }
 
+// Routes
 
+// Health / Root
+app.get('/', (req, res) => {
+  res.json({
+    message: 'Author Royalty API',
+    endpoints: [
+      'GET /authors',
+      'GET /authors/:id',
+      'GET /authors/:id/sales',
+      'POST /withdrawals',
+      'GET /authors/:id/withdrawals'
+    ]
+  });
+});
+
+// 1. GET /authors
 app.get('/authors', (req, res) => {
   const authorsWithEarnings = authors.map(author => ({
     id: author.id,
@@ -97,7 +106,7 @@ app.get('/authors', (req, res) => {
   res.json(authorsWithEarnings);
 });
 
-
+// 2. GET /authors/:id
 app.get('/authors/:id', (req, res) => {
   const authorId = parseInt(req.params.id);
   const author = authors.find(a => a.id === authorId);
@@ -121,7 +130,7 @@ app.get('/authors/:id', (req, res) => {
     };
   });
 
-  const response = {
+  res.json({
     id: author.id,
     name: author.name,
     email: author.email,
@@ -129,12 +138,10 @@ app.get('/authors/:id', (req, res) => {
     total_earnings: calculateTotalEarnings(authorId),
     total_books: authorBooks.length,
     books: booksWithSales
-  };
-
-  res.json(response);
+  });
 });
 
-
+// 3. GET /authors/:id/sales
 app.get('/authors/:id/sales', (req, res) => {
   const authorId = parseInt(req.params.id);
   const author = authors.find(a => a.id === authorId);
@@ -143,46 +150,41 @@ app.get('/authors/:id/sales', (req, res) => {
     return res.status(404).json({ error: 'Author not found' });
   }
 
-  const authorSales = getAuthorSales(authorId);
-  res.json(authorSales);
+  res.json(getAuthorSales(authorId));
 });
 
-
+// 4. POST /withdrawals
 app.post('/withdrawals', (req, res) => {
   const { author_id, amount } = req.body;
 
-  
   const author = authors.find(a => a.id === author_id);
   if (!author) {
     return res.status(404).json({ error: 'Author not found' });
   }
 
-  
-  if (amount < 500) {
+  if (!amount || amount < 500) {
     return res.status(400).json({ error: 'Minimum withdrawal amount is ₹500' });
   }
 
-  
   const currentBalance = calculateCurrentBalance(author_id);
   if (amount > currentBalance) {
-    return res.status(400).json({ 
-      error: `Insufficient balance. Current balance: ₹${currentBalance}` 
+    return res.status(400).json({
+      error: `Insufficient balance. Current balance: ₹${currentBalance}`
     });
   }
 
-  
   const withdrawal = {
     id: withdrawalIdCounter++,
-    author_id: author_id,
-    amount: amount,
+    author_id,
+    amount,
     status: 'pending',
     created_at: new Date().toISOString()
   };
 
+  // IMPORTANT: push first
   withdrawals.push(withdrawal);
 
-  
-  const newBalance = currentBalance - amount;
+  const newBalance = calculateCurrentBalance(author_id);
 
   res.status(201).json({
     id: withdrawal.id,
@@ -194,7 +196,7 @@ app.post('/withdrawals', (req, res) => {
   });
 });
 
-
+// 5. GET /authors/:id/withdrawals
 app.get('/authors/:id/withdrawals', (req, res) => {
   const authorId = parseInt(req.params.id);
   const author = authors.find(a => a.id === authorId);
@@ -210,22 +212,8 @@ app.get('/authors/:id/withdrawals', (req, res) => {
   res.json(authorWithdrawals);
 });
 
-
-app.get('/', (req, res) => {
-  res.json({ 
-    message: 'Author Royalty API',
-    endpoints: [
-      'GET /authors',
-      'GET /authors/:id',
-      'GET /authors/:id/sales',
-      'POST /withdrawals',
-      'GET /authors/:id/withdrawals'
-    ]
-  });
-});
-
-
+// Server
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
-  console.log(`Visit http://localhost:${PORT}/authors to test`);
+  console.log(`Test: http://localhost:${PORT}/authors`);
 });
