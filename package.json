@@ -1,0 +1,20 @@
+{
+  "name": "author-royalty-api",
+  "version": "1.0.0",
+  "description": "REST API for author royalty management system",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js"
+  },
+  "keywords": ["api", "royalty", "express"],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}
